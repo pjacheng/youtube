@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>國中英文：主詞單複數特訓 (A2 精選版)</title>
+    <style>
+        :root { --primary: #3498db; --success: #2ecc71; --error: #e74c3c; --bg: #f4f7f6; --info: #eef7fe; }
+        body { font-family: "Microsoft JhengHei", sans-serif; background-color: var(--bg); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 15px; }
+        .container { width: 100%; max-width: 600px; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .progress-bar { width: 100%; height: 8px; background: #eee; border-radius: 4px; margin-bottom: 20px; overflow: hidden; }
+        #progress-fill { height: 100%; background: var(--primary); width: 0%; transition: 0.3s; }
+        .question-text { font-size: 1.3em; font-weight: bold; margin-bottom: 20px; color: #2c3e50; line-height: 1.4; }
+        .options-wrapper { display: flex; flex-direction: column; gap: 10px; }
+        .opt-btn { padding: 15px; border: 2px solid #eee; border-radius: 10px; background: white; cursor: pointer; font-size: 1.1em; text-align: left; transition: 0.2s; }
+        .opt-btn.correct { background: var(--success) !important; color: white; border-color: var(--success); font-weight: bold; }
+        .opt-btn.wrong { background: var(--error) !important; color: white; border-color: var(--error); opacity: 0.7; }
+        
+        .explanation-inline { background: var(--info); border-left: 5px solid var(--primary); border-radius: 0 0 10px 10px; padding: 15px; font-size: 1em; color: #004085; line-height: 1.6; margin-top: -10px; margin-bottom: 10px; animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+        #next-btn { display: none; width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 10px; cursor: pointer; font-size: 1.1em; font-weight: bold; margin-top: 15px; }
+        #result-screen { display: none; }
+        .final-score { font-size: 3.5em; color: #e67e22; font-weight: bold; text-align: center; margin: 10px 0; }
+        .record-table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 0.95em; }
+        .record-table th, .record-table td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        .record-table th { background: #f8f9fa; color: #666; }
+        .status-ok { color: var(--success); font-weight: bold; }
+        .status-fail { color: var(--error); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="quiz-screen">
+        <div class="progress-bar"><div id="progress-fill"></div></div>
+        <div class="question-text" id="q-text">Ready...</div>
+        <div class="options-wrapper" id="opt-container"></div>
+        <button id="next-btn" onclick="nextQuestion()">下一題 Next ➔</button>
+    </div>
+
+    <div id="result-screen">
+        <h2 style="text-align: center; margin: 0;">🎉 測驗完成！</h2>
+        <div class="final-score" id="res-score">0</div>
+        <p id="res-msg" style="text-align: center; color: #555; margin-bottom: 25px;"></p>
+        
+        <h3 style="border-bottom: 2px solid #eee; padding-bottom: 10px;">📊 班級作答紀錄 (Class Report)</h3>
+        <table class="record-table">
+            <thead>
+                <tr>
+                    <th>原始題號</th>
+                    <th>結果</th>
+                    <th>關鍵考點</th>
+                </tr>
+            </thead>
+            <tbody id="record-body"></tbody>
+        </table>
+        <button onclick="location.reload()" style="width:100%; padding:15px; margin-top:25px; border:none; background:#95a5a6; color:white; border-radius:10px; cursor:pointer; font-size:1.1em;">重新挑戰 (題目與選項將隨機排列)</button>
+    </div>
+</div>
+
+<script>
+// 題庫資料 (已移除 There be，更換為第 8 題對稱物品考點)
+const masterData = [
+    { id: 1, tag: "介系詞干擾", q: "The apples in the basket _______ fresh. You can eat one.", options: ["is", "are", "was", "be"], ans: "are", exp: "核心主詞是複數的 apples。in the basket 是修飾語，用來描述蘋果的位置，不影響單複數判斷。" },
+    { id: 2, tag: "不定代名詞", q: "Everyone in my family _______ swimming in the summer.", options: ["like", "likes", "liking", "to like"], ans: "likes", exp: "Everyone（每個人）語法上視為「單數一人」，動詞要加 s。" },
+    { id: 3, tag: "不可數名詞", q: "The juice on the table _______ cold. Drink it now.", options: ["is", "are", "were", "be"], ans: "is", exp: "juice（果汁）是不可數名詞。在英文中，不可數名詞當主詞，動詞一律用單數。" },
+    { id: 4, tag: "就近原則", q: "Either you or your sister _______ to clean the kitchen.", options: ["has", "have", "having", "to have"], ans: "has", exp: "Either...or... 採「就近原則」，動詞隨靠近的 your sister（單數）變化。" },
+    { id: 5, tag: "集合名詞", q: "The police _______ very busy today because of the race.", options: ["is", "are", "was", "be"], ans: "are", exp: "Police（警方）是特殊的集合名詞，永遠視為複數，需接 are。" },
+    { id: 6, tag: "單位量詞", q: "A pair of jeans _______ on the bed. Is it yours?", options: ["is", "are", "was", "be"], ans: "is", exp: "主詞核心是 A pair（一件），所以動詞要用單數型 is。如果不加 a pair，則 jeans 才是主詞。" },
+    { id: 7, tag: "金錢量度", q: "Five hundred dollars _______ enough for this toy train.", options: ["is", "are", "were", "be"], ans: "is", exp: "當金錢表達一個「總合量」時，語法上視為一個整體（單數）。" },
+    { id: 8, tag: "對稱物品", q: "The blue pants _______ too long for me. I need a smaller size.", options: ["is", "are", "was", "be"], ans: "are", exp: "pants (長褲) 是對稱物品，恆用複數。除非前面有 a pair of，否則動詞都要用複數。" },
+    { id: 9, tag: "修飾語干擾", q: "The girl with two dogs _______ happy in the park.", options: ["is", "are", "be", "were"], ans: "is", exp: "主角是單數的 The girl。with... 是附帶說明，並非連接詞 and，所以動詞用單數。" },
+    { id: 10, tag: "學科名詞", q: "Math _______ difficult for some students in this school.", options: ["is", "are", "be", "am"], ans: "is", exp: "學科名稱（Math, Physics）字尾雖然有 s，但它們代表單一學科，視為單數。" },
+    { id: 11, tag: "Each 用法", q: "Each student in the class _______ a new English book.", options: ["has", "have", "having", "to have"], ans: "has", exp: "Each（每一個）強調個體，主詞一律視為單數。" },
+    { id: 12, tag: "動名詞主詞", q: "Walking to school _______ thirty minutes every morning.", options: ["take", "takes", "taking", "to take"], ans: "takes", exp: "動名詞（V-ing）當主詞代表「一件事」，動詞需用單數型態。" },
+    { id: 13, tag: "就近原則", q: "Neither my father nor my mother _______ sports on TV.", options: ["watch", "watches", "watching", "to watch"], ans: "watches", exp: "Neither...nor... 採「就近原則」，看離動詞最近的 my mother（單數）。" },
+    { id: 14, tag: "不定代名詞", q: "Someone _______ knocking at the door. Go and see.", options: ["is", "are", "be", "were"], ans: "is", exp: "Someone, Nobody 等不定代名詞，在英文語法中視為單數。" },
+    { id: 15, tag: "不可數名詞", q: "The news from the radio _______ very interesting today.", options: ["is", "are", "was", "be"], ans: "is", exp: "News 是不可數名詞。雖然有 s，但它是新聞整體概念，動詞用單數。" },
+    { id: 16, tag: "單位量詞", q: "My pair of glasses _______ old. I need new ones.", options: ["is", "are", "were", "be"], ans: "is", exp: "主詞核心是 My pair（這一副），為單數。如果不加 pair，glasses 則用複數。" },
+    { id: 17, tag: "時間量度", q: "Two years _______ a long time to stay in a city.", options: ["is", "are", "were", "be"], ans: "is", exp: "兩年時間被視為一個完整的概念，語法上用單數。" },
+    { id: 18, tag: "就近原則", q: "Not only you but also Ken _______ to go home now.", options: ["want", "wants", "wanting", "to want"], ans: "wants", exp: "Not only...but also... 採「就近原則」，動詞隨 Ken（單數）變化。" },
+    { id: 19, tag: "複數名詞", q: "Many people _______ breakfast at this shop every day.", options: ["eat", "eats", "eating", "to eat"], ans: "eat", exp: "People（人們）是複數名詞，現在式動詞用原型。" },
+    { id: 20, tag: "修飾語干擾", q: "The color of his eyes _______ blue, just like his father's.", options: ["is", "are", "be", "am"], ans: "is", exp: "主詞是單數的 The color（顏色），並不是眼睛。顏色是單數。" }
+];
+
+let quizData = [];
+let userRecords = [];
+let currentIdx = 0;
+let score = 0;
+
+function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+}
+
+function initQuiz() {
+    quizData = shuffle([...masterData]).map(item => {
+        const shuffledOpts = shuffle([...item.options]);
+        return { ...item, shuffledOptions: shuffledOpts };
+    });
+    loadQuestion();
+}
+
+function loadQuestion() {
+    const q = quizData[currentIdx];
+    document.getElementById('q-text').innerText = `${currentIdx + 1}. ${q.q}`;
+    document.getElementById('progress-fill').style.width = `${(currentIdx / 20) * 100}%`;
+    
+    const container = document.getElementById('opt-container');
+    container.innerHTML = '';
+    q.shuffledOptions.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'opt-btn';
+        btn.id = `opt-${i}`;
+        btn.innerText = opt;
+        btn.onclick = () => selectOption(i);
+        container.appendChild(btn);
+    });
+    document.getElementById('next-btn').style.display = 'none';
+}
+
+function selectOption(idx) {
+    const q = quizData[currentIdx];
+    const btns = document.querySelectorAll('.opt-btn');
+    btns.forEach(b => b.disabled = true);
+    
+    const selectedBtn = document.getElementById(`opt-${idx}`);
+    let correctBtn;
+    
+    q.shuffledOptions.forEach((opt, i) => {
+        if(opt === q.ans) correctBtn = document.getElementById(`opt-${i}`);
+    });
+
+    const isCorrect = (selectedBtn.innerText === q.ans);
+    
+    if (isCorrect) {
+        selectedBtn.classList.add('correct');
+        score++;
+    } else {
+        selectedBtn.classList.add('wrong');
+        correctBtn.classList.add('correct');
+    }
+
+    userRecords.push({ id: q.id, tag: q.tag, result: isCorrect });
+
+    const expDiv = document.createElement('div');
+    expDiv.className = 'explanation-inline';
+    expDiv.innerHTML = `<strong>💡 詳解：</strong><br>${q.exp}`;
+    correctBtn.after(expDiv);
+    
+    document.getElementById('next-btn').style.display = 'block';
+}
+
+function nextQuestion() {
+    currentIdx++;
+    if (currentIdx < 20) loadQuestion();
+    else showFinalResult();
+}
+
+function showFinalResult() {
+    document.getElementById('quiz-screen').style.display = 'none';
+    document.getElementById('result-screen').style.display = 'block';
+    document.getElementById('res-score').innerText = `${score * 5} 分`;
+    
+    userRecords.sort((a, b) => a.id - b.id);
+    const tbody = document.getElementById('record-body');
+    userRecords.forEach(rec => {
+        const row = `<tr>
+            <td>${rec.id}</td>
+            <td class="${rec.result ? 'status-ok' : 'status-fail'}">${rec.result ? '✓' : '✗'}</td>
+            <td>${rec.tag}</td>
+        </tr>`;
+        tbody.innerHTML += row;
+    });
+
+    let msg = "";
+    if(score >= 18) msg = "太出色了！你對英文主詞單複數的掌握已經是專家等級！🏆";
+    else if(score >= 14) msg = "表現很棒！大部分的文法陷阱都難不倒你，保持這份細心！🌟";
+    else msg = "別氣餒，透過紀錄表分析哪些考點最容易出錯，多練習幾次一定會進步！🌱";
+    document.getElementById('res-msg').innerText = msg;
+}
+
+initQuiz();
+</script>
+</body>
+</html>
